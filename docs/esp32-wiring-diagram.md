@@ -80,29 +80,63 @@ status: active
 
 ---
 
-## IS300 Cluster Connector A Pinout
+## IS300 Cluster Connectors (A + B)
+
+The 2002 IS300 instrument cluster has **two connectors** -- Connector A (20-pin x 2 rows) and Connector B (20-pin x 2 rows).
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│          Connector A (Instrument Cluster)                      │
-│          Facing connector (pins numbered left→right)          │
-│                                                             │
-│  Row 1 (Top):                                               │
-│  A-1   A-2   A-3   A-4   A-5   A-6   A-7   A-8   A-9   A-10│
-│  A-11  A-12  A-13  A-14  A-15  A-16  A-17  A-18  A-19  A-20│
-│                                                             │
-│  Row 2 (Bottom):                                            │
-│  A-21  A-22  A-23  A-24  A-25  A-26  A-27  A-28  A-29  A-30│
-│  A-31  A-32  A-33  A-34  A-35  A-36  A-37  A-38  A-39  A-40│
-└─────────────────────────────────────────────────────────────┘
++-------------------------------------------------------------+
+|          Connector A (20-pin x 2 rows = 40 pins)              |
+|          Facing connector (pins numbered left->right)           |
+|                                                               |
+|  Row 1 (Top):                                                 |
+|  A-1   A-2   A-3   A-4   A-5   A-6   A-7   A-8   A-9   A-10|
+|  A-11  A-12  A-13  A-14  A-15  A-16  A-17  A-18  A-19  A-20|
+|                                                               |
+|  Row 2 (Bottom):                                              |
+|  A-21  A-22  A-23  A-24  A-25  A-26  A-27  A-28  A-29  A-30|
+|  A-31  A-32  A-33  A-34  A-35  A-36  A-37  A-38  A-39  A-40|
++-------------------------------------------------------------+
 
-Key Pins:
-  A-12  ── VSS (Speed) ── ABS/TRAC ECU ── Pulse signal
-  A-14  ── Tach (RPM) ─── ECU E4-P16 ─── Black wire ── Pulse
-  A-1   ── Ignition +12V (IG1)
-  A-3   ── Ground (GND)
-  A-5   ── Backup +12V (BAT)
-```
+Connector A Key Pins:
+  A-1       -- Ignition +12V (IG1) -- Switched power
+  A-3       -- Ground (GND) -------- Chassis ground
+  A-5       -- Backup +12V (BAT) --- Constant power (clock memory)
+  A-12      -- VSS (Speed) ------- ABS/TRAC ECU -- Pulse signal
+  A-14      -- Tach (RPM) -------- ECU E4-P16 --- Black wire -- Pulse
+  A-16      -- MPX Data ---------- Body ECU multiplex (fuel/temp/oil)
+  A-20      -- Backlight dimmer -- PWM brightness control
+
++-------------------------------------------------------------+
+|          Connector B (20-pin x 2 rows = 40 pins)              |
+|          Facing connector (pins numbered left->right)           |
+|                                                               |
+|  Row 1 (Top):                                                 |
+|  B-1   B-2   B-3   B-4   B-5   B-6   B-7   B-8   B-9   B-10|
+|  B-11  B-12  B-13  B-14  B-15  B-16  B-17  B-18  B-19  B-20|
+|                                                               |
+|  Row 2 (Bottom):                                              |
+|  B-21  B-22  B-23  B-24  B-25  B-26  B-27  B-28  B-29  B-30|
+|  B-31  B-32  B-33  B-34  B-35  B-36  B-37  B-38  B-39  B-40|
++-------------------------------------------------------------+
+
+Connector B Key Pins:
+  B-4       -- Turn Signal L ------- Left indicator pulse
+  B-6       -- Turn Signal R ------- Right indicator pulse
+  B-8       -- Brake Switch -------- Brake pedal signal
+  B-10      -- MPH Warning --------- Warning pulse output
+  B-12      -- Check Engine -------- MIL warning
+  B-14      -- Oil Pressure -------- MPX oil pressure
+  B-16      -- MPG Data ------------ MPX fuel economy
+  B-18      -- Cruise Control ------ Cruise status
+  B-20      -- High Beam ----------- High beam indicator
+  B-22      -- Seatbelt ------------ Seatbelt warning
+  B-24      -- ABS Warning --------- ABS indicator
+  B-26      -- TRAC Warning -------- Traction control indicator
+  B-28      -- Parking Brake ------- Parking brake switch
+  B-30      -- Door Warning -------- Door ajar indicator
+
+**Note:** Connector B handles mostly **warning indicators** (turn signals, brake, MIL, etc.) and MPX data for secondary gauges. For a standalone display, you only need to tap Connector A for VSS, Tach, Power, and Ground. MPX signals (fuel, temp, oil) require a Canverter2 or external sensors.
 
 ---
 
