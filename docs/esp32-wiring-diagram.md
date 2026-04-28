@@ -66,12 +66,12 @@ status: active
 │  GPIO 38 ── ADC1_CH4 ──────── Not used                      │
 │  GPIO 39 ── ADC1_CH5 ──────── Battery Voltage (via divider) │
 │                                                             │
-│  GPIO 40 ── Not GPIO (SPI PSRAM) ── Do not use             │
-│  GPIO 41 ── Not GPIO (SPI PSRAM) ── Do not use             │
-│  GPIO 42 ── Not GPIO (SPI PSRAM) ── Do not use             │
-│  GPIO 43 ── EXT_INT1 ──────── Tach Signal Input (A-14)      │
-│  GPIO 44 ── EXT_INT2 ──────── Optional: Turn signal L       │
-│  GPIO 45 ── Not GPIO (SPI PSRAM) ── Do not use             │
+│  GPIO 40 ── SPI PSRAM CS0 ──── Do not use for GPIO          │
+│  GPIO 41 ── SPI PSRAM CS1 ──── Do not use for GPIO          │
+│  GPIO 42 ── ✅ VALID GPIO ──── TFT_RST (Reset)              │
+│  GPIO 43 ── ✅ VALID GPIO ──── Tach Signal Input (A-14)     │
+│  GPIO 44 ── ✅ VALID GPIO ──── TFT_DC (Data/Command)        │
+│  GPIO 45 ── ✅ VALID GPIO ──── ADC2_CH0 (Available)         │
 │                                                             │
 │  GPIO 46 ── USB_DM ────────── USB-C only                    │
 │  GPIO 47 ── USB_DP ────────── USB-C only                    │
