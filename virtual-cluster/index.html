@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speedometer Cluster</title>
+<style>
+   :root {
+     --bg: #0a0a0f;
+     --panel: #111118;
+     --border: #2a2a3a;
+     --text: #ffffff;
+     --text2: #8888aa;
+     --text3: #444466;
+     --accent: #00d4ff;
+     --needle: #ff3355;
+     --needle-glow: rgba(255, 51, 85, 0.4);
+     --redline: #ff2244;
+     --green: #00ff88;
+     --yellow: #ffaa22;
+     --bar: #ffffff;
+     --tick-minor: #333355;
+     --tick-major: #ccccdd;
+   }
+
+   * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+   }
+
+   .container {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    padding: 16px;
+   }
+
+  canvas {
+    border-radius: 8px;
+   }
+
+   .controls {
+    width: 280px;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    max-height: 90vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+   }
+
+   .controls::-webkit-scrollbar { width: 4px; }
+   .controls::-webkit-scrollbar-track { background: transparent; }
+   .controls::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+   .section {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+   }
+   .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+   .section h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text2);
+    margin-bottom: 10px;
+    font-weight: 600;
+   }
+
+   .control-group {
+    margin-bottom: 10px;
+   }
+
+   .control-group label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text2);
+    margin-bottom: 4px;
+   }
+
+   .control-group .value {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 11px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+   }
+
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+     -webkit-appearance: none;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--border) 0%);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+   }
+
+  input[type="range"]::-webkit-slider-thumb {
+     -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--text);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 6px rgba(255,255,255,0.3);
+   }
+
+   .scenario-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+   }
+
+   .scenario-btns button {
+    padding: 8px 6px;
+    background: rgba(255,255,255,0.04);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+   }
+
+   .scenario-btns button:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: var(--accent);
+    color: var(--text);
+   }
+
+   .scenario-btns button.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 600;
+    border-color: var(--accent);
+   }
+
+   .play-btn {
+    width: 100%;
+    padding: 10px;
+    margin-top: 8px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s ease;
+   }
+
+   .play-btn:hover { opacity: 0.9; transform: scale(1.01); }
+   .play-btn.paused { background: var(--redline); color: #fff; }
+
+   .status-bar {
+    margin-top: 10px;
+    padding: 8px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 6px;
+    font-size: 9px;
+    color: var(--text3);
+    text-align: center;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+   }
+
+   .status-bar span { color: var(--accent); }
+
+   .theme-btns {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+   }
+
+   .theme-btns button {
+    flex: 1;
+    padding: 6px 4px;
+    background: rgba(255,255,255,0.04);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+   }
+
+   .theme-btns button:hover { border-color: var(--accent); color: var(--text); }
+   .theme-btns button.active { background: var(--accent); color: #000; font-weight: 600; }
+
+   .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    color: var(--text2);
+   }
+
+   .toggle {
+    width: 32px;
+    height: 18px;
+    background: var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+   }
+
+   .toggle.on { background: var(--accent); }
+
+   .toggle::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.2s;
+   }
+
+   .toggle.on::after { transform: translateX(14px); }
+</style>
+</head>
+<body>
+<div class="container">
+     <canvas id="cluster"></canvas>
+     <div class="controls">
+       <div class="section">
+         <h3>Theme</h3>
+         <div class="theme-btns">
+           <button class="active" data-theme="dark">Dark</button>
+           <button data-theme="midnight">Midnight</button>
+           <button data-theme="racing">Racing</button>
+           <button data-theme="classic">Classic</button>
+         </div>
+       </div>
+
+       <div class="section">
+        <div class="section">
+          <h3>Ignition & Engine</h3>
+          <button id="btnIgnition" class="play-btn" style="margin-bottom:6px">Ignition On</button>
+          <button id="btnEngine" class="play-btn paused" style="margin-bottom:6px" disabled>Start Engine</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px">
+            <button id="btnLeftTurn" style="font-size:14px">◄</button>
+            <button id="btnRightTurn" style="font-size:14px">►</button>
+          </div>
+        </div>
+
+         <h3>Signals</h3>
+         <div class="control-group">
+           <label>Speed <span class="value" id="speedVal">0 km/h</span></label>
+           <input type="range" id="speedSlider" min="0" max="240" value="0">
+         </div>
+         <div class="control-group">
+           <label>RPM <span class="value" id="rpmVal">0</span></label>
+           <input type="range" id="rpmSlider" min="0" max="8000" value="0">
+         </div>
+         <div class="control-group">
+           <label>Fuel <span class="value" id="fuelVal">F</span></label>
+           <input type="range" id="fuelSlider" min="0" max="100" value="50">
+         </div>
+         <div class="control-group">
+           <label>Temp <span class="value" id="tempVal">90°C</span></label>
+           <input type="range" id="tempSlider" min="40" max="160" value="90">
+         </div>
+         <div class="control-group">
+           <label>Battery <span class="value" id="battVal">13.0V</span></label>
+           <input type="range" id="battSlider" min="80" max="160" value="130" step="1">
+         </div>
+       </div>
+
+       <div class="section">
+         <h3>Display</h3>
+         <div class="toggle-row">
+           <label>Show digital speed</label>
+           <div class="toggle on" id="togDigital"></div>
+         </div>
+         <div class="toggle-row">
+           <label>Show warnings</label>
+           <div class="toggle on" id="togWarnings"></div>
+         </div>
+         <div class="toggle-row">
+           <label>Show bottom gauges</label>
+           <div class="toggle on" id="togPanel"></div>
+         </div>
+       </div>
+
+       <div class="section">
+         <h3>Scenarios</h3>
+         <div class="scenario-btns">
+           <button data-scenario="idle">Idle</button>
+           <button data-scenario="accelerate">Accelerate</button>
+           <button data-scenario="cruise">Cruise</button>
+           <button data-scenario="hardbrake">Hard Brake</button>
+           <button data-scenario="redline">Redline</button>
+           <button data-scenario="lowfuel">Low Fuel</button>
+         </div>
+         <button class="play-btn" id="playBtn">Play</button>
+         <div class="status-bar">
+           <span id="scenarioName">Manual</span> | <span id="fpsDisplay">0</span> FPS
+         </div>
+       </div>
+     </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Build outputs
+build/
+speedometer
+speedometer-test
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Obsidian (optional - uncomment if you don't want to track vault config)
+# .obsidian/
+
+# PlatformIO (if used later)
+.platformio/
+
+# Large files
+*.pdf

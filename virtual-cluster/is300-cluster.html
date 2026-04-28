@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IS300 2002 Cluster</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a0a;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  overflow: hidden;
+  gap: 12px;
+}
+canvas { display: block; cursor: default; }
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 10px 16px;
+  background: #111;
+  border-radius: 10px;
+  border: 1px solid #2a2a2a;
+}
+.ctrl-group { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.ctrl-group label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #666; }
+.ctrl-group input[type=range] {
+  width: 90px; height: 3px; -webkit-appearance: none;
+  background: #333; border-radius: 2px; outline: none; cursor: pointer;
+}
+.ctrl-group input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px;
+  background: #cc7700; border-radius: 50%; cursor: pointer;
+}
+.ctrl-group .val { font-size: 9px; color: #cc7700; font-family: monospace; }
+.scen-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.scen-btns button {
+  padding: 5px 10px; font-size: 9px; text-transform: uppercase;
+  background: rgba(255,255,255,0.04); color: #666;
+  border: 1px solid #2a2a2a; border-radius: 4px; cursor: pointer;
+  letter-spacing: 0.5px; transition: all 0.2s;
+  font-family: inherit;
+}
+.scen-btns button:hover { border-color: #cc7700; color: #cc7700; }
+.scen-btns button.active { background: #cc7700; color: #000; font-weight: 700; border-color: #cc7700; }
+.ctrl-row { display: flex; gap: 10px; align-items: center; }
+.ctrl-row .btn-group { display: flex; gap: 6px; }
+.ctrl-row button {
+  padding: 5px 12px; font-size: 10px; text-transform: uppercase;
+  background: rgba(255,255,255,0.04); color: #888;
+  border: 1px solid #2a2a2a; border-radius: 4px; cursor: pointer;
+  letter-spacing: 0.5px; transition: all 0.2s; font-family: inherit;
+}
+.ctrl-row button:hover { border-color: #cc7700; color: #cc7700; }
+.ctrl-row button.active { background: #cc7700; color: #000; font-weight: 700; border-color: #cc7700; }
+.ctrl-row button.paused { background: #333; color: #666; border-color: #444; }
+</style>
+</head>
+<body>
+<canvas id="cluster"></canvas>
+<div class="controls">
+  <div class="ctrl-row">
+    <button id="btnIgnition">Ignition On</button>
+    <button id="btnEngine" class="paused" disabled>Start Engine</button>
+    <div class="btn-group">
+      <button id="btnLeftTurn">&#9664;</button>
+      <button id="btnRightTurn">&#9654;</button>
+    </div>
+  </div>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Speed</label>
+      <input type="range" id="sSpeed" min="0" max="260" value="0">
+      <span class="val" id="vSpeed">0 km/h</span>
+    </div>
+    <div class="ctrl-group">
+      <label>RPM</label>
+      <input type="range" id="sRPM" min="0" max="8000" value="0">
+      <span class="val" id="vRPM">0</span>
+    </div>
+    <div class="ctrl-group">
+      <label>Fuel</label>
+      <input type="range" id="sFuel" min="0" max="100" value="80">
+      <span class="val" id="vFuel">80%</span>
+    </div>
+    <div class="ctrl-group">
+      <label>Temp</label>
+      <input type="range" id="sTemp" min="40" max="160" value="90">
+      <span class="val" id="vTemp">90°C</span>
+    </div>
+  </div>
+  <div class="scen-btns">
+    <button data-s="idle">Idle</button>
+    <button data-s="city">City</button>
+    <button data-s="highway">Highway</button>
+    <button data-s="redline">Redline</button>
+    <button data-s="stop">Stop</button>
+  </div>
+</div>
+
+<script>
+// ───────────────────────────────────────────────────────────
+// CANVAS SETUP
+// ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('cluster');
+const ctx = canvas.getContext('2d');
+const W = 1200, H = 480;
+canvas.width = W;
+canvas.height = H;
+
+function fit() {
+  const s = Math.min((window.innerWidth - 40) / W, (window.innerHeight - 140) / H) * 0.95;
+  canvas.style.width  = (W * s) + 'px';
+  canvas.style.height = (H * s) + 'px';
+}
+fit();
+window.addEventListener('resize', fit);
+
+// ───────────────────────────────────────────────────────────
+// STATE
+// ───────────────────────────────────────────────────────────
+let state = {
+  speed: 0, rpm: 0, fuel: 80, temp: 90, batt: 14.2, mpg: 0,
+  odometer: 128450, trip: 342.7, gear: 'D',
+  _leftTurn: false, _rightTurn: false,
+  _checkEngine: false, _oil: false, _batt: false,
+  _abs: false, _srs: false, _brake: false, _seatbelt: false,
+  _highBeam: false, _lowFuel: false, _security: false,
+  _tractionOff: false, _slip: false
+};
+
+let ignitionOn = false;
+let engineOn = false;
+let target = { speed: 0, rpm: 800, fuel: 80, temp: 90, batt: 14.2, mpg: 28 };
+let lastTime = 0;
+
+// Startup sweep
+let sweepDone = false, sweepT = 0;
+
+// Self-test
+let selfTestActive = false, selfTestTimer = 0;
+
+// Scenario playback
+let scenario = null, scenStep = 0, scenTimer = 0, scenPlaying = false;
+
+const SCENARIOS = {
+  idle:  [{speed:0,   rpm:850,  fuel:80, temp:88, dur:5000}],
+  city:  [{speed:0,   rpm:850,  fuel:80, temp:88, dur:1000},
+           {speed:30,  rpm:2200, fuel:78, temp:90, dur:3000},
+           {speed:50,  rpm:3000, fuel:76, temp:92, dur:3000},
+           {speed:20,  rpm:1500, fuel:76, temp:91, dur:2000},
+           {speed:60,  rpm:3500, fuel:74, temp:93, dur:3000},
+           {speed:0,   rpm:850,  fuel:74, temp:91, dur:2000}],
+  highway: [{speed:100, rpm:3200, fuel:72, temp:92, dur:2000},
+             {speed:120, rpm:3800, fuel:70, temp:93, dur:5000},
+             {speed:140, rpm:4500, fuel:68, temp:94, dur:5000},
+             {speed:120, rpm:3800, fuel:67, temp:93, dur:3000}],
+  redline: [{speed:80,  rpm:4000, fuel:65, temp:93, dur:1500},
+             {speed:120, rpm:6000, fuel:63, temp:95, dur:2000},
+             {speed:160, rpm:7500, fuel:61, temp:97, dur:2000},
+             {speed:200, rpm:8000, fuel:59, temp:99, dur:2000},
+             {speed:160, rpm:6500, fuel:59, temp:98, dur:2000},
+             {speed:80,  rpm:3500, fuel:59, temp:96, dur:2000},
+             {speed:0,   rpm:850,  fuel:59, temp:94, dur:2000}],
+  stop:  [{speed:0,   rpm:0,    fuel:80, temp:70, dur:3000}]
+};
+
+// ───────────────────────────────────────────────────────────
+// HELPERS
+// ───────────────────────────────────────────────────────────
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { return t < 0 ? 0 : t > 1 ? 1 : t*t*(3-2*t); }
+
+function drawArc(cx, cy, r, sa, ea, color, lw) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, sa, ea);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+}
+
+function drawLine(x1, y1, x2, y2, color, lw) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw || 1;
+  ctx.stroke();
+}
+
+function drawText(text, x, y, font, color, align, baseline) {
+  ctx.font = font || '12px Arial';
+  ctx.fillStyle = color;
+  ctx.textAlign = align || 'center';
+  ctx.textBaseline = baseline || 'middle';
+  ctx.fillText(text, x, y);
+}
+
+// ───────────────────────────────────────────────────────────
+// TACHOMETER (left)
+// ───────────────────────────────────────────────────────────
+function drawTach(cx, cy, R) {
+  const SA = (225 * Math.PI) / 180;
+  const SWEEP = (275 * Math.PI) / 180;
+  const MAX = 8000, REDLINE = 6500;
+
+  // Outer bezel - dark chrome
+  const bezel = ctx.createRadialGradient(cx, cy, R - 5, cx, cy, R + 14);
+  bezel.addColorStop(0, '#3a3a3a');
+  bezel.addColorStop(0.3, '#555');
+  bezel.addColorStop(0.5, '#3a3a3a');
+  bezel.addColorStop(1, '#111');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 12, 0, Math.PI * 2);
+  ctx.fillStyle = bezel;
+  ctx.fill();
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Inner face - very dark
+  const face = ctx.createRadialGradient(cx - R * 0.15, cy - R * 0.2, 5, cx, cy, R - 5);
+  face.addColorStop(0, '#222228');
+  face.addColorStop(1, '#0a0a0e');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 5, 0, Math.PI * 2);
+  ctx.fillStyle = face;
+  ctx.fill();
+
+  // Redline arc
+  const redA = SA + SWEEP * (REDLINE / MAX);
+  drawArc(cx, cy, R - 10, redA, SA + SWEEP, '#cc1100', 8);
+  ctx.save();
+  ctx.globalAlpha = 0.15;
+  drawArc(cx, cy, R - 10, redA, SA + SWEEP, '#ff2200', 16);
+  ctx.restore();
+
+  // Tick marks
+  for (let i = 0; i <= 80; i++) {
+    const v = i * 100;
+    const pct = v / MAX;
+    const a = SA + SWEEP * pct;
+    const major = v % 1000 === 0;
+    const mid = v % 500 === 0;
+    const r1 = major ? R - 28 : (mid ? R - 20 : R - 13);
+    const r2 = R - 6;
+    const col = v >= REDLINE ? '#cc2200' : (major ? '#dddddd' : '#555555');
+    drawLine(
+      cx + Math.cos(a) * r1, cy + Math.sin(a) * r1,
+      cx + Math.cos(a) * r2, cy + Math.sin(a) * r2,
+      col, major ? 2 : 1
+    );
+  }
+
+  // Numbers 1-8
+  for (let i = 1; i <= 8; i++) {
+    const pct = i / 8;
+    const a = SA + SWEEP * pct;
+    const lr = R - 46;
+    const lx = cx + Math.cos(a) * lr;
+    const ly = cy + Math.sin(a) * lr;
+    drawText(String(i), lx, ly, 'bold 18px Arial', i >= 7 ? '#ff4422' : '#cccccc');
+  }
+
+  // Label
+  drawText('×1000 RPM', cx, cy + R * 0.58, '9px Arial', '#666666');
+
+  // Needle
+  const pct = Math.min(state.rpm / MAX, 1);
+  const na = SA + SWEEP * pct;
+  const nl = R - 20, tl = 16;
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,30,0,0.5)';
+  ctx.shadowBlur = 6;
+  ctx.strokeStyle = '#ff2200';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  drawLine(cx - Math.cos(na) * tl, cy - Math.sin(na) * tl,
+           cx + Math.cos(na) * nl, cy + Math.sin(na) * nl);
+  ctx.restore();
+
+  // Center cap
+  const cg = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, 12);
+  cg.addColorStop(0, '#444');
+  cg.addColorStop(1, '#111');
+  ctx.beginPath();
+  ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+  ctx.fillStyle = cg;
+  ctx.fill();
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+// ───────────────────────────────────────────────────────────
+// SPEEDOMETER (right) - dark face like real IS300
+// ───────────────────────────────────────────────────────────
+function drawSpeedo(cx, cy, R) {
+  const SA = (225 * Math.PI) / 180;
+  const SWEEP = (280 * Math.PI) / 180;
+  const MAX_K = 260, MAX_M = 160;
+
+  // Outer bezel - chrome
+  const bezel = ctx.createRadialGradient(cx, cy, R - 5, cx, cy, R + 14);
+  bezel.addColorStop(0, '#444');
+  bezel.addColorStop(0.3, '#888');
+  bezel.addColorStop(0.5, '#aaa');
+  bezel.addColorStop(0.7, '#777');
+  bezel.addColorStop(1, '#222');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 12, 0, Math.PI * 2);
+  ctx.fillStyle = bezel;
+  ctx.fill();
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Inner face - dark grey (real IS300 has dark speedo too)
+  const face = ctx.createRadialGradient(cx - R * 0.15, cy - R * 0.2, 5, cx, cy, R - 5);
+  face.addColorStop(0, '#252530');
+  face.addColorStop(1, '#0e0e14');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 5, 0, Math.PI * 2);
+  ctx.fillStyle = face;
+  ctx.fill();
+
+  // ── OUTER SCALE: km/h (amber/orange) ──
+  for (let v = 0; v <= 260; v += 10) {
+    const pct = v / MAX_K;
+    const a = SA + SWEEP * pct;
+    const major = v % 20 === 0;
+    const mid = v % 10 === 0;
+    const r1 = major ? R - 26 : (mid ? R - 18 : R - 12);
+    const r2 = R - 5;
+    const col = major ? '#dd8800' : '#aa6622';
+    drawLine(
+      cx + Math.cos(a) * r1, cy + Math.sin(a) * r1,
+      cx + Math.cos(a) * r2, cy + Math.sin(a) * r2,
+      col, major ? 2 : 1
+    );
+    if (major && v > 0) {
+      const lr = R - 42;
+      const lx = cx + Math.cos(a) * lr;
+      const ly = cy + Math.sin(a) * lr;
+      drawText(String(v), lx, ly, 'bold 11px Arial', '#cc7700');
+    }
+  }
+
+  // km/h unit label
+  drawText('km/h', cx, cy + R * 0.55, 'bold 9px Arial', '#cc7700');
+
+  // ── INNER SCALE: MPH (white/cream) ──
+  const mphR = R - 60;
+  for (let v = 0; v <= 160; v += 10) {
+    const pct = v / MAX_M;
+    const a = SA + SWEEP * pct;
+    const major = v % 20 === 0;
+    const mid = v % 10 === 0;
+    const r1 = major ? mphR - 14 : (mid ? mphR - 9 : mphR - 5);
+    const r2 = mphR;
+    const col = major ? '#dddddd' : '#888888';
+    drawLine(
+      cx + Math.cos(a) * r1, cy + Math.sin(a) * r1,
+      cx + Math.cos(a) * r2, cy + Math.sin(a) * r2,
+      col, major ? 1.5 : 0.8
+    );
+    if (major && v > 0) {
+      const lr = mphR - 24;
+      const lx = cx + Math.cos(a) * lr;
+      const ly = cy + Math.sin(a) * lr;
+      drawText(String(v), lx, ly, '9px Arial', '#bbbbbb');
+    }
+  }
+
+  // MPH label
+  drawText('MPH', cx, cy + R * 0.42, 'bold 8px Arial', '#999999');
+
+  // ── CENTER LCD DISPLAY ──
+  // Odometer background
+  const odoY = cy - 20;
+  const odoW = 120, odoH = 28;
+  const odoX = cx - odoW / 2;
+
+  // LCD background
+  ctx.fillStyle = '#1a2a1a';
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  roundRect(ctx, odoX, odoY - odoH / 2, odoW, odoH, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Odometer reading
+  drawText(state.odometer.toFixed(0) + ' km', cx, odoY - 2, 'bold 11px monospace', '#88cc66');
+
+  // Trip meter below
+  drawText('TRIP ' + state.trip.toFixed(1) + ' km', cx, odoY + odoH / 2 + 10, '8px monospace', '#66aa44');
+
+  // Gear position
+  const gearY = odoY + odoH / 2 + 26;
+  drawText('P R N D 2 1', cx, gearY - 8, '7px monospace', '#445544');
+
+  // Highlight current gear
+  const gearPositions = ['P', 'R', 'N', 'D', '2', '1'];
+  const gearIdx = gearPositions.indexOf(state.gear);
+  if (gearIdx >= 0) {
+    const gearStartX = cx - (gearPositions.length * 8) / 2;
+    ctx.fillStyle = '#88ff44';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(state.gear, gearStartX + gearIdx * 8 + 4, gearY - 1);
+  }
+
+  // ── SUB-DIALS: Fuel (left) and Temp (right) ──
+  const subR = 36;
+
+  // Fuel sub-dial (left)
+  drawSubDial(cx - 55, cy + 50, subR, 'FUEL', state.fuel, 0, 100, 'F', 'E', '%', '⛽');
+
+  // Temp sub-dial (right)
+  drawSubDial(cx + 55, cy + 50, subR, 'TEMP', state.temp, 40, 160, 'H', 'C', '°C', '☀');
+
+  // ── LEXUS LOGO (center, above gear) ──
+  ctx.save();
+  ctx.font = 'italic 14px Georgia, serif';
+  ctx.fillStyle = '#555566';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('⬮', cx, cy - 5);
+  ctx.restore();
+
+  // ── NEEDLE ──
+  const spd = Math.min(state.speed / MAX_K, 1);
+  const na = SA + SWEEP * spd;
+  const nl = R - 18, tl = 20;
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,40,0,0.6)';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#ff2200';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  drawLine(cx - Math.cos(na) * tl, cy - Math.sin(na) * tl,
+           cx + Math.cos(na) * nl, cy + Math.sin(na) * nl);
+  ctx.restore();
+
+  // Center cap
+  const cg = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 14);
+  cg.addColorStop(0, '#555');
+  cg.addColorStop(1, '#111');
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fillStyle = cg;
+  ctx.fill();
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff2200';
+  ctx.fill();
+}
+
+// ───────────────────────────────────────────────────────────
+// SUB-DIAL (fuel / temp)
+// ───────────────────────────────────────────────────────────
+function drawSubDial(cx, cy, R, label, val, min, max, highLabel, lowLabel, unit, icon) {
+  const SA = (225 * Math.PI) / 180;
+  const SWEEP = (270 * Math.PI) / 180;
+
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#0e0e12';
+  ctx.fill();
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Inner face
+  const face = ctx.createRadialGradient(cx, cy - 5, 2, cx, cy, R);
+  face.addColorStop(0, '#1e1e24');
+  face.addColorStop(1, '#0c0c10');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+  ctx.fillStyle = face;
+  ctx.fill();
+
+  // Ticks
+  for (let i = 0; i <= 8; i++) {
+    const a = SA + SWEEP * (i / 8);
+    const major = i % 2 === 0;
+    const r1 = major ? R - 10 : R - 6;
+    const r2 = R - 2;
+    const col = major ? '#aaa' : '#555';
+    drawLine(
+      cx + Math.cos(a) * r1, cy + Math.sin(a) * r1,
+      cx + Math.cos(a) * r2, cy + Math.sin(a) * r2,
+      col, major ? 1.5 : 0.8
+    );
+  }
+
+  // Low / High labels
+  drawText(lowLabel, cx + Math.cos(SA) * (R - 18), cy + Math.sin(SA) * (R - 18), '8px Arial', '#4488ff');
+  drawText(highLabel, cx + Math.cos(SA + SWEEP) * (R - 18), cy + Math.sin(SA + SWEEP) * (R - 18), '8px Arial', '#ff4422');
+
+  // Icon / label
+  if (icon) {
+    drawText(icon, cx, cy - 4, '11px Arial', '#777');
+  } else {
+    drawText(label, cx, cy - 2, 'bold 7px Arial', '#888');
+  }
+
+  // Needle
+  const p = Math.min(Math.max((val - min) / (max - min), 0), 1);
+  const na = SA + SWEEP * p;
+  ctx.save();
+  ctx.strokeStyle = '#ff2200';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  drawLine(cx - Math.cos(na) * 4, cy - Math.sin(na) * 4,
+           cx + Math.cos(na) * (R - 7), cy + Math.sin(na) * (R - 7));
+  ctx.restore();
+
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#666';
+  ctx.fill();
+}
+
+// ───────────────────────────────────────────────────────────
+// ROUND RECT HELPER
+// ───────────────────────────────────────────────────────────
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ───────────────────────────────────────────────────────────
+// WARNING LIGHTS (top row, like real IS300)
+// ───────────────────────────────────────────────────────────
+function drawWarningLights() {
+  const y = 38;
+  const spacing = 14;
+  const startX = W / 2 - (12 * spacing) / 2;
+
+  const lights = [
+    { id: 'leftTurn',    label: '◄', color: '#00cc44', on: state._leftTurn },
+    { id: 'rightTurn',   label: '▶', color: '#00cc44', on: state._rightTurn },
+    { id: 'highBeam',    label: '△', color: '#2266ff', on: state._highBeam },
+    { id: 'checkEngine', label: 'ENGINE', color: '#cc8800', on: state._checkEngine },
+    { id: 'oil',         label: '⛦', color: '#cc2200', on: state._oil },
+    { id: 'batt',        label: '∛', color: '#cc2200', on: state._batt },
+    { id: 'abs',         label: 'ABS',  color: '#cc8800', on: state._abs },
+    { id: 'srs',         label: 'SRS',  color: '#cc2200', on: state._srs },
+    { id: 'seatbelt',    label: '⦷', color: '#cc2200', on: state._seatbelt },
+    { id: 'brake',       label: '(!)',  color: '#cc2200', on: state._brake },
+    { id: 'security',    label: 'SECURITY', color: '#cc2200', on: state._security },
+    { id: 'lowFuel',     label: '⛽', color: '#cc8800', on: state._lowFuel },
+    { id: 'traction',    label: 'VSC',  color: '#cc8800', on: state._tractionOff },
+  ];
+
+  lights.forEach((light, i) => {
+    const x = startX + i * spacing;
+    const isOn = light.on && ignitionOn;
+
+    if (isOn) {
+      ctx.save();
+      ctx.shadowColor = light.color;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = light.color;
+      ctx.font = light.label.length > 4 ? '7px Arial' : '9px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(light.label, x, y);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#222222';
+      ctx.font = light.label.length > 4 ? '7px Arial' : '9px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(light.label, x, y);
+    }
+  });
+}
+
+// ───────────────────────────────────────────────────────────
+// BOTTOM PANEL (gear display + info)
+// ───────────────────────────────────────────────────────────
+function drawBottomPanel() {
+  const panelY = H - 50;
+  const panelH = 40;
+
+  // Panel background
+  ctx.fillStyle = 'rgba(8,8,12,0.9)';
+  ctx.fillRect(0, panelY, W, panelH);
+  ctx.strokeStyle = '#2a2a2a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, panelY);
+  ctx.lineTo(W, panelY);
+  ctx.stroke();
+
+  // Gear display
+  const gearX = W / 2;
+  const gearY = panelY + panelH / 2;
+  const gearPositions = ['P', 'R', 'N', 'D', '2', 'L'];
+  const gearSpacing = 22;
+  const gearStartX = gearX - (gearPositions.length * gearSpacing) / 2;
+
+  gearPositions.forEach((g, i) => {
+    const x = gearStartX + i * gearSpacing;
+    const isCurrent = state.gear === g;
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (isCurrent) {
+      ctx.save();
+      ctx.shadowColor = '#00cc44';
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = '#00ff55';
+      ctx.fillText(g, x, gearY);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#334433';
+      ctx.fillText(g, x, gearY);
+    }
+  });
+
+  // MPG display (left side)
+  ctx.font = '8px Arial';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#556655';
+  ctx.fillText('INSTANT', 20, panelY + 12);
+  ctx.font = 'bold 14px monospace';
+  ctx.fillStyle = '#88cc66';
+  ctx.fillText(state.mpg.toFixed(1) + ' MPG', 20, panelY + 28);
+
+  // Voltage (right side)
+  ctx.font = '8px Arial';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#556655';
+  ctx.fillText('BATTERY', W - 20, panelY + 12);
+  ctx.font = 'bold 14px monospace';
+  ctx.fillStyle = '#88cc66';
+  ctx.fillText(state.batt.toFixed(1) + ' V', W - 20, panelY + 28);
+}
+
+// ───────────────────────────────────────────────────────────
+// BACKGROUND
+// ───────────────────────────────────────────────────────────
+function drawBackground() {
+  // Main panel - dark grey/black
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#16161a');
+  bg.addColorStop(0.3, '#121216');
+  bg.addColorStop(1, '#0a0a0e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Vignette
+  const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.15, W / 2, H / 2, W * 0.65);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top bezel highlight
+  const topBezel = ctx.createLinearGradient(0, 0, 0, 8);
+  topBezel.addColorStop(0, 'rgba(80,80,90,0.15)');
+  topBezel.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = topBezel;
+  ctx.fillRect(0, 0, W, 8);
+}
+
+// ───────────────────────────────────────────────────────────
+// MAIN RENDER LOOP
+// ───────────────────────────────────────────────────────────
+let frameCount = 0, fpsTime = 0, fps = 0;
+
+function render(ts) {
+  if (!lastTime) lastTime = ts;
+  const dt = Math.min(ts - lastTime, 100);
+  lastTime = ts;
+
+  // ── Startup sweep ──
+  if (!sweepDone) {
+    sweepT += dt * 0.0007;
+    if (sweepT >= 1) {
+      sweepDone = true;
+      sweepT = 1;
+      state.speed = 0;
+      state.rpm = 0;
+      // After sweep, trigger self-test if ignition was turned on
+      if (ignitionOn) {
+        triggerSelfTest();
+      }
+    } else {
+      let sv;
+      if (sweepT < 0.4) sv = Math.pow(sweepT / 0.4, 0.5);
+      else if (sweepT < 0.6) sv = 1 + (sweepT - 0.4) / 0.2 * 0.1;
+      else sv = 1.1 * (1 - (sweepT - 0.6) / 0.4);
+      state.speed = sv * 260;
+      state.rpm = sv * 8000;
+      state.fuel = Math.min(sv * 1.2, 1) * 80;
+      state.temp = 40 + sv * 120;
+      state.batt = 8 + sv * 10;
+    }
+  }
+
+  // ── Self-test animation ──
+  if (selfTestActive) {
+    selfTestTimer += dt;
+    const cycleT = (selfTestTimer % 1200) / 1200;
+
+    if (cycleT < 0.65) {
+      // Blink all warning lights during self-test
+      const blink = Math.floor(selfTestTimer / 200) % 2 === 0;
+      state._leftTurn = blink;
+      state._rightTurn = blink;
+      state._checkEngine = blink;
+      state._oil = blink;
+      state._batt = blink;
+      state._abs = blink;
+      state._srs = blink;
+      state._brake = blink;
+      state._seatbelt = blink;
+      state._security = blink;
+      state._lowFuel = blink;
+      state._tractionOff = blink;
+      state._highBeam = blink;
+    } else {
+      // Fade out - all off
+      state._leftTurn = false;
+      state._rightTurn = false;
+      state._checkEngine = false;
+      state._oil = false;
+      state._batt = false;
+      state._abs = false;
+      state._srs = false;
+      state._brake = false;
+      state._seatbelt = false;
+      state._security = false;
+      state._lowFuel = false;
+      state._tractionOff = false;
+      state._highBeam = false;
+    }
+
+    if (selfTestTimer >= 1200) {
+      selfTestActive = false;
+      selfTestTimer = 0;
+      // After self-test, show security light if engine not running
+      if (ignitionOn && !engineOn) {
+        state._security = true;
+      }
+    }
+  }
+
+  // ── Scenario playback ──
+  if (scenPlaying && scenario) {
+    scenTimer += dt;
+    const step = scenario[scenStep];
+    const p = smoothstep(Math.min(scenTimer / step.dur, 1));
+    target.speed = step.speed;
+    target.rpm = step.rpm;
+    target.fuel = step.fuel;
+    target.temp = step.temp;
+    if (scenTimer >= step.dur) {
+      scenTimer = 0;
+      scenStep++;
+      if (scenStep >= scenario.length) {
+        scenPlaying = false;
+        scenStep = 0;
+      }
+    }
+  }
+
+  // ── Engine simulation ──
+  if (sweepDone && !scenPlaying) {
+    const k = 1 - Math.pow(0.92, dt / 16);
+    state.speed = lerp(state.speed, target.speed, k);
+    state.rpm = lerp(state.rpm, target.rpm, k);
+    state.fuel = lerp(state.fuel, target.fuel, k * 0.1);
+    state.temp = lerp(state.temp, target.temp, k * 0.05);
+    state.batt = lerp(state.batt, target.batt, k * 0.1);
+
+    if (engineOn) {
+      // RPM idle oscillation
+      state.rpm += Math.sin(ts * 0.003) * 20;
+
+      // Temperature oscillation around normal
+      state.temp += Math.sin(ts * 0.002) * 0.01;
+
+      // Alternator voltage ripple
+      state.batt = lerp(state.batt, 13.8 + Math.sin(ts * 0.01) * 0.15 + (Math.random() - 0.5) * 0.05, 0.05);
+
+      // MPG calculation
+      if (state.speed > 1) {
+        state.mpg = lerp(state.mpg, Math.max(5, 55 - state.speed * 0.25 + (Math.random() - 0.5) * 2), 0.01);
+      } else {
+        state.mpg = lerp(state.mpg, 0, 0.05);
+      }
+      state.mpg = Math.max(0, Math.min(40, state.mpg));
+
+      // Odometer / trip update
+      const kmPerSec = state.speed / 3.6;
+      state.odometer += kmPerSec * dt / 1000;
+      state.trip += kmPerSec * dt / 1000;
+
+      // Gear detection
+      state.gear = detectGear(state.rpm, state.speed);
+
+      // Warning lights based on conditions
+      state._checkEngine = false;
+      state._oil = state.temp > 120;
+      state._batt = state.batt < 11.5;
+      state._abs = false;
+      state._srs = false;
+      state._brake = state.batt < 10;
+      state._seatbelt = engineOn && state.rpm < 500;
+      state._security = false;
+      state._lowFuel = state.fuel < 15;
+      state._tractionOff = state.speed > 180;
+      state._highBeam = false;
+
+      // Security light off when engine running
+      state._security = false;
+
+      // High beam simulation (toggle with RPM above 4000)
+      state._highBeam = Math.sin(ts * 0.0005) > 0.8 && state.speed > 60;
+    } else {
+      // Engine off - idle simulation
+      state.mpg = lerp(state.mpg, 0, 0.05);
+      state.mpg = Math.max(0, Math.min(40, state.mpg));
+    }
+  }
+
+  // ── DRAW ──
+  drawBackground();
+  drawWarningLights();
+
+  // Layout: tach left, speedo right (real IS300 layout)
+  const CY = H / 2 + 10;
+  const TACH_CX = 300, TACH_R = 160;
+  const SPDO_CX = 820, SPDO_R = 190;
+
+  drawTach(TACH_CX, CY, TACH_R);
+  drawSpeedo(SPDO_CX, CY, SPDO_R);
+
+  drawBottomPanel();
+
+  requestAnimationFrame(render);
+}
+
+// ───────────────────────────────────────────────────────────
+// GEAR DETECTION
+// ───────────────────────────────────────────────────────────
+function detectGear(rpm, speed) {
+  if (speed < 1) {
+    if (rpm > 200) return 'N';
+    return 'P';
+  }
+  if (speed < 5) return 'D';
+  if (speed < 50) return 'D';
+  if (speed < 100) return 'D';
+  return 'D';
+}
+
+// ───────────────────────────────────────────────────────────
+// SELF-TEST
+// ───────────────────────────────────────────────────────────
+function triggerSelfTest() {
+  selfTestActive = true;
+  selfTestTimer = 0;
+}
+
+// ───────────────────────────────────────────────────────────
+// UI CONTROLS
+// ───────────────────────────────────────────────────────────
+function setSliderFill(el) {
+  const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.background = `linear-gradient(90deg,#cc7700 ${pct}%,#333 ${pct}%)`;
+}
+
+// Sliders
+document.querySelectorAll('input[type=range]').forEach(s => {
+  setSliderFill(s);
+  s.addEventListener('input', () => {
+    setSliderFill(s);
+    if (s.id === 'sSpeed') {
+      target.speed = +s.value;
+      document.getElementById('vSpeed').textContent = s.value + ' km/h';
+      scenPlaying = false;
+    }
+    if (s.id === 'sRPM') {
+      target.rpm = +s.value;
+      document.getElementById('vRPM').textContent = s.value;
+      scenPlaying = false;
+    }
+    if (s.id === 'sFuel') {
+      target.fuel = +s.value;
+      document.getElementById('vFuel').textContent = s.value + '%';
+      scenPlaying = false;
+    }
+    if (s.id === 'sTemp') {
+      target.temp = +s.value;
+      document.getElementById('vTemp').textContent = s.value + '°C';
+      scenPlaying = false;
+    }
+  });
+});
+
+// Ignition button
+document.getElementById('btnIgnition').addEventListener('click', function () {
+  ignitionOn = !ignitionOn;
+  this.textContent = ignitionOn ? 'Ignition Off' : 'Ignition On';
+  this.classList.toggle('paused', !ignitionOn);
+
+  const btnEngine = document.getElementById('btnEngine');
+  btnEngine.disabled = !ignitionOn;
+
+  if (ignitionOn) {
+    // Trigger self-test
+    triggerSelfTest();
+  } else {
+    engineOn = false;
+    btnEngine.textContent = 'Start Engine';
+    btnEngine.classList.remove('paused');
+    // Clear warning lights after self-test
+    setTimeout(() => {
+      state._leftTurn = false;
+      state._rightTurn = false;
+      state._checkEngine = false;
+      state._oil = false;
+      state._batt = false;
+      state._abs = false;
+      state._srs = false;
+      state._brake = false;
+      state._seatbelt = false;
+      state._security = false;
+      state._lowFuel = false;
+      state._tractionOff = false;
+      state._highBeam = false;
+    }, 1500);
+  }
+});
+
+// Engine start/stop button
+document.getElementById('btnEngine').addEventListener('click', function () {
+  if (!ignitionOn) return;
+  engineOn = !engineOn;
+  if (engineOn) {
+    target.rpm = 800;
+    target.speed = 0;
+    this.textContent = 'Stop Engine';
+    this.classList.remove('paused');
+    state._security = false;
+  } else {
+    target.rpm = 0;
+    target.speed = 0;
+    this.textContent = 'Start Engine';
+    this.classList.add('paused');
+    state._security = true;
+  }
+});
+
+// Turn signal buttons
+let turnSignalInterval = null;
+function startTurnSignal(side) {
+  stopTurnSignal();
+  turnSignalInterval = setInterval(() => {
+    if (side === 'left') state._leftTurn = !state._leftTurn;
+    if (side === 'right') state._rightTurn = !state._rightTurn;
+  }, 250);
+}
+function stopTurnSignal() {
+  if (turnSignalInterval) {
+    clearInterval(turnSignalInterval);
+    turnSignalInterval = null;
+  }
+}
+
+document.getElementById('btnLeftTurn').addEventListener('mousedown', () => startTurnSignal('left'));
+document.getElementById('btnLeftTurn').addEventListener('mouseup', () => {
+  stopTurnSignal();
+  state._leftTurn = false;
+});
+document.getElementById('btnRightTurn').addEventListener('mousedown', () => startTurnSignal('right'));
+document.getElementById('btnRightTurn').addEventListener('mouseup', () => {
+  stopTurnSignal();
+  state._rightTurn = false;
+});
+
+// Scenario buttons
+document.querySelectorAll('[data-s]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-s]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const name = btn.dataset.s;
+    scenario = SCENARIOS[name];
+    scenStep = 0;
+    scenTimer = 0;
+    scenPlaying = true;
+    // Stop manual control during scenario
+    target.speed = 0;
+    target.rpm = 800;
+  });
+});
+
+// ───────────────────────────────────────────────────────────
+// START
+// ───────────────────────────────────────────────────────────
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

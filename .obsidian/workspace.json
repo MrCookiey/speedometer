@@ -1,0 +1,222 @@
+{
+  "main": {
+    "id": "19947e508a56dbe2",
+    "type": "split",
+    "children": [
+      {
+        "id": "28a977e64e825ce8",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "53ebe08151be70ba",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "fd1a4d6d9febe317",
+    "type": "split",
+    "children": [
+      {
+        "id": "d7181d109df13c38",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9c391c2d4725a3ec",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "947c19840b6fca75",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "4e36fab9745f27b1",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 227.5
+  },
+  "right": {
+    "id": "534288158f53a211",
+    "type": "split",
+    "children": [
+      {
+        "id": "edd2a64c298515e2",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "61b76b0d4cb95158",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "8a68da884e263979",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "Architecture_Overview.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links from Architecture_Overview"
+            }
+          },
+          {
+            "id": "a6058e12e0803a5a",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "f1841ba1d4be9b81",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "9472ea127f9ca842",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "Architecture_Overview.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline of Architecture_Overview"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false,
+      "terminal:Open terminal": false
+    }
+  },
+  "active": "53ebe08151be70ba",
+  "lastOpenFiles": [
+    "Untitled.base",
+    "Untitled 1.base",
+    "virtual-cluster/cluster.html",
+    "virtual-cluster/config.json",
+    "40 References/signal-protection.md",
+    "30 Notes/hardware-knowledge.md",
+    "30 Notes/next-actions.md",
+    "30 Notes/signal-processing.md",
+    "30 Notes/firmware-architecture.md",
+    "30 Notes/display-rendering.md",
+    "30 Notes/data-pipeline.md",
+    "Untitled.canvas",
+    "virtual-cluster/index.html",
+    "2002_to_2005_Wiring_Diagram.pdf",
+    "90 Archive/conversation-backup-2026-04-21.md",
+    "virtual-cluster",
+    "30 Notes/vault-index.md",
+    "10 Projects/Speedometer/project-docs.md",
+    "20 Research/can-bus-protocol.md",
+    "10 Projects/Speedometer/project-map.md",
+    "10 Projects/Speedometer/implementation-notes.md",
+    "10 Projects/Speedometer/architecture-overview.md",
+    "CAN_Bus_Protocol.md",
+    "90 Archive",
+    "50 Prompts",
+    "40 References",
+    "30 Notes",
+    "Architecture_Overview.md",
+    "Conversation-Backup-2026-04-21.md",
+    "Data_Pipeline.md",
+    "Implementation_Notes.md",
+    "Project-Map.md",
+    "Signal-Protection.md",
+    "Topics/02-Firmware-Architecture.md",
+    "Topics/04-Display-Rendering.md",
+    "Topics/03-Signal-Processing.md",
+    "Topics/01-Hardware-Knowledge.md"
+  ]
+}

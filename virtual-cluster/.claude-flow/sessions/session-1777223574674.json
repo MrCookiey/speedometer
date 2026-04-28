@@ -1,0 +1,14 @@
+{
+  "id": "session-1777223574674",
+  "startedAt": "2026-04-26T17:12:54.674Z",
+  "cwd": "/Users/sushanj/Desktop/Speedometer/virtual-cluster",
+  "context": {},
+  "metrics": {
+    "edits": 3,
+    "commands": 0,
+    "tasks": 0,
+    "errors": 0
+  },
+  "endedAt": "2026-04-26T23:51:04.401Z",
+  "duration": 23889728
+}
